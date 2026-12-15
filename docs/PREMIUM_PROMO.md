@@ -25,3 +25,6 @@ cuts 为相邻镜头列表：from/to/type（match/contrast/action/narrative/brea
 
 ## 实际画面取景和剪点复验
 静帧可在 timeline.shots 中使用 frame_anchor: {source:[.55,.5],target:[.5,.5],zoom:1.25}，以实际源图标注的点，通过保持比例的缩放与裁切对齐目标点，不扭曲真实结构；仅限 cover 静帧且不可与 motion 同时使用。无可行取景时拒绝渲染，不以拉伸弥补。候选不能只复制字节完全相同的文件；ai_retouch 必须有 V2.1 enhancement 原图与加工记录。正式 QA 会从实际渲染视频提取匹配剪点前后两帧至 output/cutframes，记录 SHA-256。人工在 review.json.actual_match_review 逐项填 from/to/out_anchor/in_anchor/evidence，按实际输出复验 4.5% 锚点阈值；不可沿用预演截图假装实际帧。该方法基于人工标注，不是自动图像识别。
+
+## V3 继承关系
+本规范的内容覆盖、候选和样片仍有效；城市形态、原创版权、艺术重构及其额外门控以 CITY_DNA.md 和 ARTISTIC_REALISM.md 为准。单点锚定只是辅助，城市形态使用多点轮廓拟合。

@@ -17,3 +17,6 @@
 studio.py render 生成 preview.mp4 及 render.json，绑定渲染前后的设计、时间轴、素材及输出哈希；变更输入后必须重新渲染。studio.py qa 生成实际视频检测结果，包含预览、design、timeline 与素材哈希，逐项技术检查；黑/冻结或疑似削波候选需人工处置。review.json 由人明确填写或确认，记录 reviewer、approved、完整观看/声音审核、QA 风险处置、素材和事实审查；每项要有证据。复制 QA 命令返回的 bindings 和 qa_sha256 到 review.json（qa_sha256 是磁盘 QA 报告的 SHA-256）绑定当前版本，不能复用旧评分。review 检查门控，release 重新检查文件指纹、技术状态、人工审查，非覆盖输出。程序不能证明填写者身份与真实观看事实；严禁 Agent 伪造签审。
 
 反馈事件记录选中/否决、原因、证据、适用范围及人工批准，追加到本地 .siran/preferences.jsonl。它是可检索案例库，不是自动训练模型，不强制将个例升格为通用规则。
+
+## V3 综合文旅扩展
+旅游加权方案见 ARTISTIC_REALISM.md；额外 promo_review 项 city_identity、artistic_reconstruction、original_production、rights_disclosure 均需 pass。实际 city_curve_review 必须来自 QA 提取的首、中、尾帧，逐项计算形状指标并绑定文件。禁止伪造签审与采点。原始 V2 审查的事实、物理、版权等硬否决继续适用；有意艺术重构与失控错误区别对待。

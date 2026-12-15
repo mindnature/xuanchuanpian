@@ -67,6 +67,19 @@ def validate(root,spec,check_assets,asset,probe):
             values(s["motion"],MOTION,"motion")
             if s["kind"]!="still" or s.get("fit","contain")!="cover":
                 raise ValueError("Controlled zoom is only supported for stills with fit=cover")
+        if "curve_frame" in s:
+            from citycurve import polyline, fit
+            if s["kind"]!="still" or s.get("fit")!="cover" or "motion" in s or "frame_anchor" in s:
+                raise ValueError("curve_frame needs cover still without motion or other anchor")
+            c=s["curve_frame"]
+            if not isinstance(c,dict) or set(c)!={"source","target"}:
+                raise ValueError("curve_frame requires source and target point lists")
+            polyline(c["source"],spec["width"],spec["height"])
+            polyline(c["target"],spec["width"],spec["height"])
+            if check_assets:
+                stream=next(x for x in probe(asset(root,s["source"]))["streams"] if x["codec_type"]=="video")
+                if not fit(c["source"],c["target"],stream["width"],stream["height"],spec["width"],spec["height"])["passed"]:
+                    raise ValueError("Curve framing mismatch: "+s["id"])
         if "frame_anchor" in s:
             if s["kind"]!="still" or s.get("fit")!="cover" or "motion" in s:
                 raise ValueError("frame_anchor requires cover still without motion")
@@ -209,7 +222,15 @@ def video_filter(shot,w,h,fps,source_size=None):
     sw,sh=(w*2,h*2) if motion is not None else (w,h)
     mode=shot.get("fit","contain")
     f=grade_filters(shot)
-    if "frame_anchor" in shot:
+    if "curve_frame" in shot:
+        from citycurve import fit
+        c=shot["curve_frame"]
+        a=fit(c["source"],c["target"],*source_size,w,h)
+        if not a["passed"]:
+            raise ValueError("Curve framing mismatch")
+        f.append(f"scale={a['scale_width']}:{a['scale_height']}:flags=lanczos")
+        f.append(f"crop={w}:{h}:{a['crop_x']}:{a['crop_y']}")
+    elif "frame_anchor" in shot:
         a=anchor_crop(shot,w,h,*source_size)
         f.append(f"scale={a['scale_width']}:{a['scale_height']}:flags=lanczos")
         f.append(f"crop={w}:{h}:{a['crop_x']}:{a['crop_y']}")

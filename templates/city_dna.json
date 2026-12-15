@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "city": "",
+  "identity": "",
+  "distinctiveness": "",
+  "research": "",
+  "research_examples": [],
+  "alternatives": [
+    {
+      "id": "A",
+      "points": [],
+      "origin": "",
+      "reason": "",
+      "decision": "pending"
+    },
+    {
+      "id": "B",
+      "points": [],
+      "origin": "",
+      "reason": "",
+      "decision": "pending"
+    },
+    {
+      "id": "C",
+      "points": [],
+      "origin": "",
+      "reason": "",
+      "decision": "pending"
+    }
+  ],
+  "approval": {
+    "approved": false,
+    "by": "",
+    "evidence": ""
+  },
+  "shots": []
+}

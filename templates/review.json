@@ -118,7 +118,24 @@
     "visitor_desire": {
       "status": "pending",
       "evidence": ""
+    },
+    "city_identity": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "artistic_reconstruction": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "original_production": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "rights_disclosure": {
+      "status": "pending",
+      "evidence": ""
     }
   },
-  "actual_match_review": []
+  "actual_match_review": [],
+  "city_curve_review": []
 }

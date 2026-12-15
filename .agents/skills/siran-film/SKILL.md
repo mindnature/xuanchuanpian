@@ -3,7 +3,7 @@ name: siran-film
 description: 具有原创艺术机制、专业电影美术、视觉叙事、混合渲染及独立验收的 Codex 视频制作工作流；用于文旅、原创艺术、非遗手作、历史科普、品牌影片。
 ---
 
-# 思然艺术影视创作 V2.2
+# 思然艺术影视创作 V3.0
 
 读 AGENTS.md 和 docs/ART_CHARTER.md、VISUAL_BIBLE.md、REVIEW_PROTOCOL.md、PROFILES.md、ENHANCED_REALISM.md。先区分创意训练和受托创作。用 studio.py init 初始化；不得把缺失素材当作已生成。
 
@@ -30,3 +30,6 @@ python studio.py release projects/example
 
 ## 综合文旅品牌片
 强制读取 docs/PREMIUM_PROMO.md、benchmarks/DATONG.md（大同任务），先核验自然/历史人文/美食/活态生活；策划跨主体视觉机制，先做 6–15 秒视觉样片，按真实素材候选筛选而非滤镜堆叠。填写 promo.json，用 gallery 供人工选择、check 进行内容与匹配剪辑证据检查。不得把普通街拍预演称为正式精品。缺生成器则停在已注明的样片/任务清单，不降级冒充成片。
+
+## V3 城市形态与艺术化真实
+旅游项目必须执行 CITY_DNA.md / ARTISTIC_REALISM.md；先原创形态候选、优质美术素材、再剪辑。城市形态不是 Claude 半圆模板，保护真实文化事实但允许美术化空间、形态过渡、光影与时间。独立 AI 素材优先，权利和披露单独审查。用 citycurve.py fit/check，填写实际 city_dna 和 rights；实片首中尾采点及人工审片后才可定稿。

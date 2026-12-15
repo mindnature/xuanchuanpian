@@ -13,9 +13,13 @@ from pathlib import Path
 import film
 import finish
 import promo
+import citycurve
+import rights
 
 WEIGHTS = {"thought":15,"originality":15,"aesthetics":15,"composition":10,
            "material":10,"culture":10,"cinema":10,"emotion":5,"sound":5,"technical":5}
+TOURISM_WEIGHTS = {"aesthetics":25,"originality":20,"composition":20,"culture":15,
+                   "cinema":6,"emotion":4,"material":5,"technical":5}
 VETOES = ("facts","physics","ai_artifacts","derivative_mechanism","rights","continuity")
 VISUAL = ("color_script","composition","materials","lighting","identity_continuity",
           "camera","editing","sound","keyframe_evidence")
@@ -38,6 +42,8 @@ def approved(data,label):
 def init(root):
     film.init(root)
     promo.init(root)
+    citycurve.init(root)
+    rights.init(root)
     for name in ("design.json","review.json","feedback.json"):
         target=root/name
         if not target.exists():
@@ -93,6 +99,8 @@ def design(root):
     require(a.get("evidence"),"design approval evidence")
     if d["profile"]=="tourism":
         promo.validate(root,spec,False)
+        citycurve.validate(root,spec,promo.read(root),False)
+        rights.validate(root,spec,False)
     return {"status":"complete","shots":len(expected),
             "note":"Evidence fields present; content and artistry not automatically verified."}
 
@@ -111,7 +119,11 @@ def inputs(root):
     if d["profile"]=="tourism":
         promo.validate(root,spec,True)
         names.update(promo.asset_names(root))
-        extra["promo"]=digest(root/"promo.json")
+        citycurve.validate(root,spec,promo.read(root),True)
+        rights.validate(root,spec,True)
+        names.update(row["file"] for row in rights.read(root)["assets"])
+        for name in ("promo","city_dna","rights"):
+            extra[name]=digest(root/(name+".json"))
     return {"timeline":digest(root/"timeline.json"),
             "design":digest(root/"design.json"),
             "assets":{n:digest(film.asset(root,n)) for n in sorted(names)},**extra}
@@ -219,6 +231,9 @@ def qa(root):
             "note":"Candidates require human interpretation; visual artistry and facts are not measured."}
     if read(root/"design.json")["profile"]=="tourism":
         report["actual_match_cuts"]=promo.cutframes(root)
+        report["city_curve_frames"]=citycurve.extract(root,spec)
+        report["city_curve_plan"]=citycurve.validate(root,spec,promo.read(root),True)
+        report["rights_plan"]=rights.validate(root,spec,True)
     report["render_sha256"]=digest(manifest)
     report_path=root/"output"/"qa.json"
     film.save(report,report_path)
@@ -254,7 +269,9 @@ def review(root):
     if q.get("risks"):
         require(r.get("risk_disposition"),"QA risk disposition")
     score=0
-    for k,w in WEIGHTS.items():
+    is_tourism=read(root/"design.json")["profile"]=="tourism"
+    weights=TOURISM_WEIGHTS if is_tourism else WEIGHTS
+    for k,w in weights.items():
         item=r["scores"][k]
         v=film.number(item.get("score"),k)
         if not 6<=v<=10:
@@ -274,7 +291,10 @@ def review(root):
             require(item.get("evidence"),"finishing evidence "+k)
     if read(root/"design.json")["profile"]=="tourism":
         promo.verify_final_cuts(root,q,r)
-        for k in ("destination_coverage","hero_quality","visual_match","reference_standard","visitor_desire"):
+        citycurve.final_check(root,film.load(root),q,r)
+        for k in ("destination_coverage","hero_quality","visual_match","reference_standard","visitor_desire",
+                  "city_identity","artistic_reconstruction","original_production","rights_disclosure"):
+
             item=r.get("promo_review",{}).get(k,{})
             if item.get("status")!="pass":
                 raise ValueError("Premium tourism review unresolved: "+k)

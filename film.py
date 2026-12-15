@@ -125,7 +125,7 @@ def render(root):
         for i,s in enumerate(spec["shots"]):
             p = asset(root,s["source"])
             source_size=None
-            if "frame_anchor" in s:
+            if "frame_anchor" in s or "curve_frame" in s:
                 stream=next(x for x in probe(p)["streams"] if x["codec_type"]=="video")
                 source_size=(stream["width"],stream["height"])
             vf = finish.video_filter(s,w,h,fps,source_size)
