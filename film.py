@@ -7,12 +7,13 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+import finish
 
 ROOT = Path(__file__).resolve().parent
 
-def run(args):
+def run(args, cwd=None):
     p = subprocess.run([str(a) for a in args], capture_output=True, text=True,
-                       encoding="utf-8", errors="replace")
+                       encoding="utf-8", errors="replace", cwd=cwd)
     if p.returncode:
         raise ValueError(p.stderr[-4000:] or f"Command failed: {args[0]}")
     return p
@@ -95,6 +96,7 @@ def validate(root, spec, check_assets=True):
             raise ValueError("audio volume must be between 0 and 2")
         if check_assets and not any(x["codec_type"] == "audio" for x in probe(ap)["streams"]):
             raise ValueError("No audio stream in audio source")
+    finish.validate(root,spec,check_assets,asset,probe)
     return {"shots": len(shots), "duration": total, "status": "valid"}
 
 def load(root):
@@ -110,6 +112,7 @@ def init(root):
             shutil.copyfile(ROOT/"templates"/name, dst)
 
 def render(root):
+    root = root.resolve()
     spec = load(root)
     validate(root, spec)
     w,h,fps = (spec[k] for k in ("width","height","fps"))
@@ -121,10 +124,7 @@ def render(root):
         tmp = Path(td)
         for i,s in enumerate(spec["shots"]):
             p = asset(root,s["source"])
-            mode = s.get("fit","contain")
-            vf = f"scale={w}:{h}:force_original_aspect_ratio=" + ("decrease" if mode=="contain" else "increase")
-            vf += f",pad={w}:{h}:(ow-iw)/2:(oh-ih)/2" if mode=="contain" else f",crop={w}:{h}"
-            vf += f",setsar=1,fps={fps},format=yuv420p"
+            vf = finish.video_filter(s,w,h,fps)
             inp = ["-loop","1","-framerate",str(fps)] if s["kind"]=="still" else ["-ss",str(s.get("in",0))]
             run(["ffmpeg","-hide_banner","-v","error","-y",*inp,"-i",p,
                  "-map","0:v:0","-an","-vf",vf,"-frames:v",str(round(s["duration"]*fps)),
@@ -137,13 +137,21 @@ def render(root):
         listing.write_text("".join(f"file '{i:04d}.mp4'\n" for i in range(len(spec["shots"]))),encoding="utf-8")
         args = ["ffmpeg","-hide_banner","-v","error","-y","-f","concat","-safe","1","-i",listing]
         audio = spec.get("audio")
-        if audio:
+        if spec.get("audio_tracks"):
+            inputs,mix=finish.audio_arguments(spec,root,asset)
+            args += inputs+mix
+        elif audio:
             args += ["-i",asset(root,audio["source"]),"-map","0:v:0","-map","1:a:0",
                      "-af",f"volume={audio.get('volume',1)},apad","-c:a","aac","-b:a","192k",
                      "-t",str(spec["target_duration"])]
         else:
             args += ["-map","0:v:0","-an"]
-        run([*args,"-c:v","copy","-movflags","+faststart",tmp/"final.mp4"])
+        if spec.get("captions"):
+            finish.write_ass(spec,tmp/"captions.ass")
+            args += ["-vf","subtitles=captions.ass","-c:v","libx264","-preset","fast","-crf","18","-pix_fmt","yuv420p"]
+        else:
+            args += ["-c:v","copy"]
+        run([*args,"-movflags","+faststart",tmp/"final.mp4"],cwd=tmp)
         (tmp/"final.mp4").replace(out)
     print(out)
 
@@ -191,6 +199,8 @@ def main():
                 raise ValueError("Install FFmpeg and add it to PATH")
             if "libx264" not in run(["ffmpeg","-hide_banner","-encoders"]).stdout:
                 raise ValueError("FFmpeg missing libx264")
+            filters=run(["ffmpeg","-hide_banner","-filters"]).stdout
+            print("libass subtitles: "+("available" if " subtitles " in filters else "MISSING (required for captions)"))
             return
         if a.cmd=="init": init(a.project)
         elif a.cmd=="validate": save(validate(a.project,load(a.project)))

@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import film
+import finish
 
 WEIGHTS = {"thought":15,"originality":15,"aesthetics":15,"composition":10,
            "material":10,"culture":10,"cinema":10,"emotion":5,"sound":5,"technical":5}
@@ -81,6 +82,9 @@ def design(root):
     for s in d["shots"]:
         for k in SHOT_FIELDS:
             require(s.get(k),s["id"]+" "+k)
+    if spec.get("narration_mode") is not None:
+        for k in finish.FINISH_DESIGN:
+            require(d.get("finish_design",{}).get(k),"finish design "+k)
     a=d["human_direction"]
     approved(a,"Design")
     require(a.get("by"),"design approver")
@@ -97,9 +101,7 @@ def digest(path):
 
 def inputs(root):
     spec=film.load(root)
-    names={s["source"] for s in spec["shots"]}
-    if spec.get("audio"):
-        names.add(spec["audio"]["source"])
+    names=finish.asset_names(spec)
     return {"timeline":digest(root/"timeline.json"),
             "design":digest(root/"design.json"),
             "assets":{n:digest(film.asset(root,n)) for n in sorted(names)}}
@@ -178,7 +180,7 @@ def qa(root):
     checks={"dimensions":(v["width"],v["height"])==(spec["width"],spec["height"]),
             "fps":abs(actual_fps-spec["fps"])<.001,
             "frames":actual_frames==frames,
-            "audio_presence":bool(a)==bool(spec.get("audio")),
+            "audio_presence":bool(a)==finish.has_audio(spec),
             "duration":abs(float(v.get("duration",meta["format"]["duration"]))-spec["target_duration"])<=1/spec["fps"]}
     # A complete decode with strict error handling. Warnings below remain candidates.
     p1=film.run(["ffmpeg","-hide_banner","-xerror","-i",p,"-map","0:v:0","-an",
@@ -218,7 +220,7 @@ def review(root):
     r=read(root/"review.json")
     current=bindings(root)
     expected_checks={"dimensions","fps","frames","audio_presence","duration","video_decode"}
-    if film.load(root).get("audio"):
+    if finish.has_audio(film.load(root)):
         expected_checks.add("audio_decode")
     checks=q.get("checks",{})
     if q.get("schema_version")!=2 or q.get("status")!="pass" or set(checks)!=expected_checks or not all(v is True for v in checks.values()):
@@ -252,6 +254,12 @@ def review(root):
         if item.get("status")!="pass":
             raise ValueError("Veto unresolved: "+k)
         require(item.get("evidence"),k+" veto evidence")
+    if film.load(root).get("narration_mode") is not None:
+        for k in finish.FINISH_REVIEW:
+            item=r.get("finish_review",{}).get(k,{})
+            if item.get("status")!="pass":
+                raise ValueError("Finishing review unresolved: "+k)
+            require(item.get("evidence"),"finishing evidence "+k)
     if score<85:
         raise ValueError(f"Weighted score below 85: {score:.2f}")
     return {"status":"human_review_gate_pass","score":round(score,2),

@@ -25,6 +25,7 @@ class StudioTests(unittest.TestCase):
                      decision="selected" if i==0 else "rejected",reason="fixture")
         d["visual"]={k:"Fixture "+k for k in studio.VISUAL}
         d["facts_and_rights"]="Synthetic fixtures only"
+        d["finish_design"]={k:"Fixture "+k for k in studio.finish.FINISH_DESIGN}
         d["human_direction"]={"approved":True,"by":"TEST FIXTURE","evidence":"Synthetic only"}
         d["shots"]=[dict(id=s["id"],**{k:"Fixture "+k for k in studio.SHOT_FIELDS})
                     for s in film.load(self.root)["shots"]]

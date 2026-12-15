@@ -57,5 +57,12 @@
     "approved": false,
     "by": "",
     "evidence": ""
+  },
+  "finish_design": {
+    "protected_features": "",
+    "visual_enhancement": "",
+    "before_after_plan": "",
+    "caption_design": "",
+    "sound_strategy": ""
   }
 }

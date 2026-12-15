@@ -75,5 +75,27 @@
       "evidence": ""
     }
   },
-  "qa_sha256": ""
+  "qa_sha256": "",
+  "finish_review": {
+    "photographic_realism": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "protected_features": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "before_after": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "caption_readability": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "sound_and_narration": {
+      "status": "pending",
+      "evidence": ""
+    }
+  }
 }
