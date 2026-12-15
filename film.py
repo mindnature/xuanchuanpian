@@ -124,7 +124,11 @@ def render(root):
         tmp = Path(td)
         for i,s in enumerate(spec["shots"]):
             p = asset(root,s["source"])
-            vf = finish.video_filter(s,w,h,fps)
+            source_size=None
+            if "frame_anchor" in s:
+                stream=next(x for x in probe(p)["streams"] if x["codec_type"]=="video")
+                source_size=(stream["width"],stream["height"])
+            vf = finish.video_filter(s,w,h,fps,source_size)
             inp = ["-loop","1","-framerate",str(fps)] if s["kind"]=="still" else ["-ss",str(s.get("in",0))]
             run(["ffmpeg","-hide_banner","-v","error","-y",*inp,"-i",p,
                  "-map","0:v:0","-an","-vf",vf,"-frames:v",str(round(s["duration"]*fps)),

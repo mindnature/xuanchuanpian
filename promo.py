@@ -5,6 +5,7 @@ It does not recognize scenes, judge artistic quality or generate AI imagery.
 """
 import argparse
 import html
+import hashlib
 import json
 import math
 import shutil
@@ -121,10 +122,13 @@ def validate(root,spec,check_assets=False):
         if method in ("ai_retouch","ai_generated","procedural","3d","composite"):
             req(s.get("production_task"),sid+" production task/prompt or scene specification")
             req(s.get("protected_features"),sid+" protected features")
+        if method=="ai_retouch" and t.get("enhancement",{}).get("method") not in ("ai_retouch","ai_restoration"):
+            raise ValueError("AI retouch requires actual original and enhancement provenance: "+sid)
         candidates=s.get("candidates",[])
         if len(candidates)<(3 if is_hero else 2):
             raise ValueError("Insufficient actual candidates: "+sid)
         files=set()
+        hashes=set()
         chosen=[]
         for c in candidates:
             src=c.get("file")
@@ -138,8 +142,16 @@ def validate(root,spec,check_assets=False):
                 chosen.append(a)
             elif c.get("decision")!="rejected":
                 raise ValueError("Candidate needs selected/rejected: "+sid)
-            if check_assets and not any(x["codec_type"]=="video" for x in film.probe(a)["streams"]):
-                raise ValueError("Candidate must be image/video: "+sid)
+            if check_assets:
+                if not any(x["codec_type"]=="video" for x in film.probe(a)["streams"]):
+                    raise ValueError("Candidate must be image/video: "+sid)
+                h=hashlib.sha256()
+                with a.open("rb") as fd:
+                    for block in iter(lambda:fd.read(1024*1024),b""):
+                        h.update(block)
+                if h.hexdigest() in hashes:
+                    raise ValueError("Byte-identical candidate: "+sid)
+                hashes.add(h.hexdigest())
         if chosen!=[film.asset(root,t["source"],check_assets)]:
             raise ValueError("Selected candidate must be the actual timeline source: "+sid)
     if target>=30:
@@ -210,6 +222,53 @@ def gallery(root):
 <h1>候选素材对照</h1><p>首帧预览，视频必须另行完整观看；人工修改 promo.json 的选择、理由与审批。</p>"""
     (out/"index.html").write_text(page+"".join(blocks)+"</html>",encoding="utf-8")
     return str(out/"index.html")
+
+def cutframes(root):
+    """Extract exact decoded frame before/after each declared match cut from preview."""
+    spec=film.load(root)
+    p=read(root)
+    fps=spec["fps"]
+    cuts={c["from"]:c for c in p["cuts"] if c["type"]=="match"}
+    elapsed=0
+    frames=[]
+    pairs=[]
+    for s in spec["shots"][:-1]:
+        elapsed+=round(s["duration"]*fps)
+        if s["id"] in cuts:
+            c=cuts[s["id"]]
+            frames.extend((elapsed-1,elapsed))
+            pairs.append({"from":c["from"],"to":c["to"],"out_index":elapsed-1,"in_index":elapsed})
+    if not frames:
+        return []
+    out=root/"output"/"cutframes"
+    out.mkdir(parents=True,exist_ok=True)
+    pred="+".join(f"eq(n\\,{i})" for i in frames)
+    film.run(["ffmpeg","-v","error","-y","-i",root/"output"/"preview.mp4","-vf",
+              "select="+pred+",scale=960:-2","-vsync","vfr","-start_number","0","-threads","1",out/"cut_%03d.png"])
+    for i,pair in enumerate(pairs):
+        for k,n in (("out_file",2*i),("in_file",2*i+1)):
+            path=out/f"cut_{n:03d}.png"
+            if not path.is_file():
+                raise ValueError("Cut frame extraction failed")
+            pair[k]=str(path.relative_to(root))
+            pair[k+"_sha256"]=hashlib.sha256(path.read_bytes()).hexdigest()
+    return pairs
+
+def verify_final_cuts(root,q,r):
+    actual=q.get("actual_match_cuts",[])
+    provided=r.get("actual_match_review",[])
+    if not actual or [(x["from"],x["to"]) for x in provided]!=[(x["from"],x["to"]) for x in actual]:
+        raise ValueError("Human annotations required on actual rendered cutframes")
+    for a,b in zip(actual,provided):
+        for key in ("out_file","in_file"):
+            path=film.asset(root,a[key])
+            if hashlib.sha256(path.read_bytes()).hexdigest()!=a[key+"_sha256"]:
+                raise ValueError("Actual cut frame changed; rerun QA")
+        x=point(b.get("out_anchor"),"actual outgoing")
+        y=point(b.get("in_anchor"),"actual incoming")
+        if math.hypot(x[0]-y[0],x[1]-y[1])>.045:
+            raise ValueError("Actual rendered match anchor jump too large")
+        req(b.get("evidence"),"actual match feature and visual judgment")
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

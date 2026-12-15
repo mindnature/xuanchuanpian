@@ -22,3 +22,6 @@ promo.json 的 shots 与 timeline 同 ID/顺序：category（nature/heritage/foo
 cuts 为相邻镜头列表：from/to/type（match/contrast/action/narrative/breath）/reason。match 另填 feature、out_frame/in_frame（实际剪点截图）、out_anchor/in_anchor（人工标注归一化[x,y]），默认最大跳跃 4.5% 的归一化距离；该阈值只对选择的锚点适用，不是所有剪点的审美规则。几何测量不证明两条线本身形状相同。当前未实现自动轮廓识别、AI 调色、生成模型调用或自动艺术判断。
 
 命令：python studio.py init projects/datong；填 promo.json 后 python promo.py gallery projects/datong；python promo.py check projects/datong；python studio.py render projects/datong。正式旅游 profile 自动要求这些数据并将样片、候选素材、剪点帧及 promo.json 纳入指纹。通过仅代表门控与证据完整；艺术是否优秀由创作者判断。
+
+## 实际画面取景和剪点复验
+静帧可在 timeline.shots 中使用 frame_anchor: {source:[.55,.5],target:[.5,.5],zoom:1.25}，以实际源图标注的点，通过保持比例的缩放与裁切对齐目标点，不扭曲真实结构；仅限 cover 静帧且不可与 motion 同时使用。无可行取景时拒绝渲染，不以拉伸弥补。候选不能只复制字节完全相同的文件；ai_retouch 必须有 V2.1 enhancement 原图与加工记录。正式 QA 会从实际渲染视频提取匹配剪点前后两帧至 output/cutframes，记录 SHA-256。人工在 review.json.actual_match_review 逐项填 from/to/out_anchor/in_anchor/evidence，按实际输出复验 4.5% 锚点阈值；不可沿用预演截图假装实际帧。该方法基于人工标注，不是自动图像识别。

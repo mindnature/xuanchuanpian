@@ -67,6 +67,21 @@ def validate(root,spec,check_assets,asset,probe):
             values(s["motion"],MOTION,"motion")
             if s["kind"]!="still" or s.get("fit","contain")!="cover":
                 raise ValueError("Controlled zoom is only supported for stills with fit=cover")
+        if "frame_anchor" in s:
+            if s["kind"]!="still" or s.get("fit")!="cover" or "motion" in s:
+                raise ValueError("frame_anchor requires cover still without motion")
+            a=s["frame_anchor"]
+            if not isinstance(a,dict) or set(a)!={"source","target","zoom"}:
+                raise ValueError("Invalid frame_anchor")
+            for key in ("source","target"):
+                if not isinstance(a[key],list) or len(a[key])!=2:
+                    raise ValueError("Invalid frame_anchor point")
+                for v in a[key]:
+                    bounded(v,key,0,1)
+            bounded(a["zoom"],"anchor zoom",1,1.6)
+            if check_assets:
+                stream=next(x for x in probe(asset(root,s["source"]))["streams"] if x["codec_type"]=="video")
+                anchor_crop(s,spec["width"],spec["height"],stream["width"],stream["height"])
         if "enhancement" in s:
             e=s["enhancement"]
             if not isinstance(e,dict) or e.get("method") not in ("ai_retouch","ai_restoration","manual_composite"):
@@ -161,13 +176,46 @@ def grade_filters(shot):
         f.append(f"colorbalance=rs={n}:bs={-n}:rm={n/2}:bm={-n/2}:pl=1")
     return f
 
-def video_filter(shot,w,h,fps):
+def anchor_crop(shot,w,h,iw,ih):
+    """Compute geometry-preserving framing of an annotated real source point."""
+    a=shot["frame_anchor"]
+    if not isinstance(a,dict) or set(a)!={"source","target","zoom"}:
+        raise ValueError("frame_anchor requires source, target, zoom")
+    pts=[]
+    for key in ("source","target"):
+        p=a[key]
+        if not isinstance(p,list) or len(p)!=2:
+            raise ValueError("frame_anchor points must be [x,y]")
+        pts.append([bounded(v,key,0,1) for v in p])
+    z=bounded(a["zoom"],"anchor zoom",1,1.6)
+    if not iw or not ih:
+        raise ValueError("Source dimensions unavailable")
+    scale=max(w/iw,h/ih)*z
+    sw=2*math.ceil(iw*scale/2)
+    sh=2*math.ceil(ih*scale/2)
+    sx,sy=pts[0]
+    tx,ty=pts[1]
+    x=sx*sw-tx*w
+    y=sy*sh-ty*h
+    if x < -1 or y < -1 or x > sw-w+1 or y > sh-h+1:
+        raise ValueError("Anchor framing infeasible without empty borders; select another composition or zoom")
+    x=max(0,min(sw-w,round(x/2)*2))
+    y=max(0,min(sh-h,round(y/2)*2))
+    return {"scale_width":sw,"scale_height":sh,"crop_x":x,"crop_y":y,
+            "actual_anchor":[(sx*sw-x)/w,(sy*sh-y)/h]}
+
+def video_filter(shot,w,h,fps,source_size=None):
     motion=shot.get("motion")
     sw,sh=(w*2,h*2) if motion is not None else (w,h)
     mode=shot.get("fit","contain")
     f=grade_filters(shot)
-    f.append(f"scale={sw}:{sh}:force_original_aspect_ratio="+("decrease" if mode=="contain" else "increase")+":flags=lanczos")
-    f.append(f"pad={sw}:{sh}:(ow-iw)/2:(oh-ih)/2" if mode=="contain" else f"crop={sw}:{sh}")
+    if "frame_anchor" in shot:
+        a=anchor_crop(shot,w,h,*source_size)
+        f.append(f"scale={a['scale_width']}:{a['scale_height']}:flags=lanczos")
+        f.append(f"crop={w}:{h}:{a['crop_x']}:{a['crop_y']}")
+    else:
+        f.append(f"scale={sw}:{sh}:force_original_aspect_ratio="+("decrease" if mode=="contain" else "increase")+":flags=lanczos")
+        f.append(f"pad={sw}:{sh}:(ow-iw)/2:(oh-ih)/2" if mode=="contain" else f"crop={sw}:{sh}")
     if motion is not None:
         m=values(motion,MOTION,"motion")
         n=max(1,round(shot["duration"]*fps)-1)

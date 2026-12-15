@@ -27,6 +27,15 @@ class FinishTests(unittest.TestCase):
         s["narration_mode"]="voiceover"
         film.validate(self.root,s,False)
 
+    def test_anchor_crop_geometry(self):
+        shot={"frame_anchor":{"source":[.55,.5],"target":[.5,.5],"zoom":1.25}}
+        result=finish.anchor_crop(shot,320,480,320,480)
+        self.assertAlmostEqual(result["actual_anchor"][0],.5,delta=.005)
+        self.assertAlmostEqual(result["actual_anchor"][1],.5,delta=.005)
+        shot["frame_anchor"]["source"]=[0,0]
+        with self.assertRaises(ValueError):
+            finish.anchor_crop(shot,320,480,320,480)
+
     def test_bad_grade_caption_and_ai_source(self):
         s=film.load(self.root)
         s["shots"][0]["grade"]["contrast"]=3

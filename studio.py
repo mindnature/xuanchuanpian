@@ -217,6 +217,8 @@ def qa(root):
             "risks":risks,"audio_metrics":audio_metrics,
             "status":"pass" if all(checks.values()) else "fail",
             "note":"Candidates require human interpretation; visual artistry and facts are not measured."}
+    if read(root/"design.json")["profile"]=="tourism":
+        report["actual_match_cuts"]=promo.cutframes(root)
     report["render_sha256"]=digest(manifest)
     report_path=root/"output"/"qa.json"
     film.save(report,report_path)
@@ -271,6 +273,7 @@ def review(root):
                 raise ValueError("Finishing review unresolved: "+k)
             require(item.get("evidence"),"finishing evidence "+k)
     if read(root/"design.json")["profile"]=="tourism":
+        promo.verify_final_cuts(root,q,r)
         for k in ("destination_coverage","hero_quality","visual_match","reference_standard","visitor_desire"):
             item=r.get("promo_review",{}).get(k,{})
             if item.get("status")!="pass":

@@ -19,7 +19,7 @@ class PromoTests(unittest.TestCase):
         for i,cat in enumerate(cats):
             sid=f"S{i}"
             src=f"assets/{sid}.png"
-            self.spec["shots"].append({"id":sid,"source":src,"duration":7.5})
+            self.spec["shots"].append({"id":sid,"source":src,"duration":7.5,"enhancement":{"method":"ai_retouch"}})
             c=[{"file":src,"treatment":"test","reason":"test","decision":"selected"},
                {"file":f"assets/{sid}b.png","treatment":"test","reason":"test","decision":"rejected"}]
             if i<3:

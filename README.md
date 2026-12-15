@@ -56,3 +56,5 @@ init 创建 V1 剪辑模板和 V2 设计、审查、反馈模板，不覆盖现�
 
 ## V2.2 综合文旅专用流程
 阅读 [高端文旅制作规范](docs/PREMIUM_PROMO.md) 与 [大同回归案例](benchmarks/DATONG.md)。使用 profile=tourism，填写实际 promo.json（init 创建），制作候选和样片，运行 python promo.py gallery projects/my-film 和 python promo.py check projects/my-film，再走 studio.py render/qa/review/release。全域四类内容、设计主视觉、候选选择、样片及匹配剪辑均为硬门控；不接受普通街拍拼接当精品。此版本未内置 AI 生成模型或自动审美判定；需要 Codex 实际调用可用工具或导入候选。
+
+V2.2 同时支持以真实源图标注点进行不拉伸的静帧取景（frame_anchor）；正式 QA 提取实际剪点前后帧，最终人审重新标注匹配锚点。
