@@ -5,6 +5,7 @@ import json
 import math
 import re
 import shutil
+import subprocess
 from fractions import Fraction
 from datetime import datetime, timezone
 from pathlib import Path
@@ -94,15 +95,32 @@ def digest(path):
             h.update(block)
     return h.hexdigest()
 
-def bindings(root):
+def inputs(root):
     spec=film.load(root)
     names={s["source"] for s in spec["shots"]}
     if spec.get("audio"):
         names.add(spec["audio"]["source"])
-    return {"preview":digest(root/"output"/"preview.mp4"),
-            "timeline":digest(root/"timeline.json"),
+    return {"timeline":digest(root/"timeline.json"),
             "design":digest(root/"design.json"),
             "assets":{n:digest(film.asset(root,n)) for n in sorted(names)}}
+
+def bindings(root):
+    return dict(inputs(root),preview=digest(root/"output"/"preview.mp4"))
+
+def render(root):
+    design(root)
+    before=inputs(root)
+    out=root/"output"
+    manifest=out/"render.json"
+    if manifest.exists():
+        raise ValueError("Archive render.json and preview.mp4 before a new render")
+    film.render(root)
+    current=bindings(root)
+    if {k:v for k,v in current.items() if k!="preview"}!=before:
+        raise ValueError("Inputs changed during render; archive preview and rerun")
+    report={"schema_version":2,"bindings":current,"rendered_at":datetime.now(timezone.utc).isoformat()}
+    film.save(report,manifest)
+    return report
 
 def reference(path,out):
     out.mkdir(parents=True,exist_ok=True)
@@ -124,7 +142,6 @@ def reference(path,out):
         film.run(["ffmpeg","-v","error","-y","-ss",str(t),"-i",path,
                   "-frames:v","1","-vf","scale=640:-2","-threads","1",frame])
         # Small RGB sample, direct subprocess bytes (not text).
-        import subprocess
         p=subprocess.run(["ffmpeg","-v","error","-i",str(frame),"-vf","scale=64:64",
                           "-frames:v","1","-pix_fmt","rgb24","-threads","1","-f","rawvideo","-"],
                          capture_output=True,check=True)
@@ -144,6 +161,9 @@ def qa(root):
     film.validate(root,spec)
     p=root/"output"/"preview.mp4"
     before=bindings(root)
+    manifest=root/"output"/"render.json"
+    if read(manifest).get("bindings")!=before:
+        raise ValueError("Preview not bound to current inputs; render again with studio.py render")
     meta=film.probe(p)
     v=next((x for x in meta["streams"] if x["codec_type"]=="video"),None)
     if not v:
@@ -185,8 +205,10 @@ def qa(root):
             "risks":risks,"audio_metrics":audio_metrics,
             "status":"pass" if all(checks.values()) else "fail",
             "note":"Candidates require human interpretation; visual artistry and facts are not measured."}
-    film.save(report,root/"output"/"qa.json")
-    return report
+    report["render_sha256"]=digest(manifest)
+    report_path=root/"output"/"qa.json"
+    film.save(report,report_path)
+    return dict(report,qa_sha256=digest(report_path))
 
 def review(root):
     design(root)
@@ -201,6 +223,11 @@ def review(root):
     checks=q.get("checks",{})
     if q.get("schema_version")!=2 or q.get("status")!="pass" or set(checks)!=expected_checks or not all(v is True for v in checks.values()):
         raise ValueError("Technical QA missing or failed")
+    manifest=root/"output"/"render.json"
+    if read(manifest).get("bindings")!=current or q.get("render_sha256")!=digest(manifest):
+        raise ValueError("Render manifest stale or missing")
+    if r.get("qa_sha256")!=digest(qa_path):
+        raise ValueError("Review must bind exact QA report hash")
     if q.get("bindings")!=current or r.get("bindings")!=current:
         raise ValueError("Stale bindings: rerun QA and human review on current version")
     if r.get("schema_version")!=2:
@@ -240,19 +267,27 @@ def release(root):
     if final.exists() or receipt.exists():
         raise ValueError("Existing release; archive final and receipt first")
     # Recheck file hashes after copying, then create exclusive output.
+    created=False
+    receipt_created=False
     try:
         with final.open("xb") as dst:
+            created=True
             with (out/"preview.mp4").open("rb") as src:
                 shutil.copyfileobj(src,dst)
-    except FileExistsError:
+        if digest(final)!=result["bindings"]["preview"] or review(root)!=result:
+            raise ValueError("Project changed during release")
+        result["final_sha256"]=digest(final)
+        result["released_at"]=datetime.now(timezone.utc).isoformat()
+        with receipt.open("x",encoding="utf-8") as fd:
+            receipt_created=True
+            json.dump(result,fd,ensure_ascii=False,indent=2)
+        return result
+    except Exception:
+        if created:
+            final.unlink(missing_ok=True)
+        if receipt_created:
+            receipt.unlink(missing_ok=True)
         raise
-    if digest(final)!=result["bindings"]["preview"] or review(root)!=result:
-        final.unlink()
-        raise ValueError("Project changed during release")
-    result["final_sha256"]=digest(final)
-    result["released_at"]=datetime.now(timezone.utc).isoformat()
-    film.save(result,receipt)
-    return result
 
 def feedback(root,store=None):
     data=read(root/"feedback.json")
@@ -275,7 +310,7 @@ def feedback(root,store=None):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     sub=p.add_subparsers(dest="cmd",required=True)
-    for cmd in ("init","design","qa","review","release","feedback"):
+    for cmd in ("init","design","render","qa","review","release","feedback"):
         s=sub.add_parser(cmd)
         s.add_argument("project",type=Path)
     r=sub.add_parser("reference")
@@ -291,7 +326,7 @@ def main():
             print(f"Reference frames: {len(info['representative_frames'])}")
         else:
             film.save(globals()[a.cmd](a.project))
-    except (ValueError,KeyError,TypeError,AttributeError,OSError,ArithmeticError) as e:
+    except (ValueError,KeyError,TypeError,AttributeError,OSError,ArithmeticError,subprocess.CalledProcessError) as e:
         p.exit(1,f"Error: {e}\n")
 
 if __name__=="__main__":

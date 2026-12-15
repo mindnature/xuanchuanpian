@@ -20,7 +20,7 @@ description: 具有原创艺术机制、专业电影美术、视觉叙事、混�
 python studio.py init projects/example
 python studio.py reference reference.mp4 --out projects/example/reference
 python studio.py design projects/example
-python film.py render projects/example
+python studio.py render projects/example
 python studio.py qa projects/example
 python studio.py review projects/example
 python studio.py feedback projects/example

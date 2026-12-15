@@ -67,13 +67,13 @@ class StudioTests(unittest.TestCase):
         film.run(["ffmpeg","-v","error","-f","lavfi","-i","testsrc2=s=160x240:r=24:d=2",
                   "-c:v","libx264","-pix_fmt","yuv420p",root/"assets"/"clip.mp4"])
         self.fill_design()
-        film.render(root)
+        studio.render(root)
         q=studio.qa(root)
         self.assertEqual(q["status"],"pass")
         ref=studio.reference(root/"output"/"preview.mp4",root/"reference")
         self.assertTrue(ref["representative_frames"])
         r=studio.read(root/"review.json")
-        r.update(bindings=q["bindings"],reviewer="TEST FIXTURE",approved=True,
+        r.update(bindings=q["bindings"],qa_sha256=q["qa_sha256"],reviewer="TEST FIXTURE",approved=True,
                  viewed_full=True,sound_reviewed=True,rights_and_facts_evidence="synthetic",
                  risk_disposition="synthetic fixture")
         for x in r["scores"].values():

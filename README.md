@@ -26,14 +26,14 @@ python studio.py init projects/my-film
 python studio.py reference reference.mp4 --out projects/my-film/reference
 python studio.py design projects/my-film
 python film.py validate projects/my-film
-python film.py render projects/my-film
+python studio.py render projects/my-film
 python studio.py qa projects/my-film
 python studio.py review projects/my-film
 python studio.py feedback projects/my-film
 python studio.py release projects/my-film
 ```
 
-init 创建 V1 剪辑模板和 V2 设计、审查、反馈模板，不覆盖现有文件。design 检查设计证据和时间轴字段，不判断艺术高低。reference 输出候选剪点、代表帧和色彩统计。qa 检查实际预览视频的尺寸、帧率、帧数、解码、黑画面与冻结候选、音轨及音量；黑画面或静止未必错误，必须结合意图人工审查。review 依据独立人工评分和否决项输出门控结果。feedback 追加经人工批准的偏好事件（本地，非模型训练）。release 校验当前预览、设计、时间轴和审查证据哈希并输出 final.mp4，不覆盖现有定稿。
+init 创建 V1 剪辑模板和 V2 设计、审查、反馈模板，不覆盖现有文件。design 检查设计证据和时间轴字段，不判断艺术高低。reference 输出候选剪点、代表帧和色彩统计。render 生成预览并绑定实际输入及素材哈希；qa 检查实际预览视频的尺寸、帧率、帧数、解码、黑画面与冻结候选、音轨及音量；黑画面或静止未必错误，必须结合意图人工审查。review 依据独立人工评分和否决项输出门控结果。feedback 追加经人工批准的偏好事件（本地，非模型训练）。release 校验当前预览、设计、时间轴、渲染清单、QA 报告和审查证据哈希并输出 final.mp4，不覆盖现有定稿。
 
 原 film.py 命令保留，仍支持图片、视频硬切和单独背景音轨；高级合成、字幕、三维、生成模型及多轨声音由 Codex 按任务另行执行或导入。程序没有内置图像/视频生成 API，不自动创造艺术精品。
 

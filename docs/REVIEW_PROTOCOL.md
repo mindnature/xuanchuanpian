@@ -11,6 +11,6 @@
 文化/历史/科学重大错误；明显物理或工艺错误；大面积失控 AI 变形与廉价感；核心机制机械堆砌或严重同质化；未经授权素材/肖像；严重镜头连续性错误。fail 或 pending 阻断。任何指标高分不能抵消。
 
 ## 版本绑定
-studio.py qa 生成实际视频检测结果，包含预览、design、timeline 与素材哈希，逐项技术检查；黑/冻结或疑似削波候选需人工处置。review.json 由人明确填写或确认，记录 reviewer、approved、完整观看/声音审核、QA 风险处置、素材和事实审查；每项要有证据。复制 qa.json 中 bindings 到 review.json 绑定当前版本，不能复用旧评分。review 检查门控，release 重新检查文件指纹、技术状态、人工审查，非覆盖输出。程序不能证明填写者身份与真实观看事实；严禁 Agent 伪造签审。
+studio.py render 生成 preview.mp4 及 render.json，绑定渲染前后的设计、时间轴、素材及输出哈希；变更输入后必须重新渲染。studio.py qa 生成实际视频检测结果，包含预览、design、timeline 与素材哈希，逐项技术检查；黑/冻结或疑似削波候选需人工处置。review.json 由人明确填写或确认，记录 reviewer、approved、完整观看/声音审核、QA 风险处置、素材和事实审查；每项要有证据。复制 QA 命令返回的 bindings 和 qa_sha256 到 review.json（qa_sha256 是磁盘 QA 报告的 SHA-256）绑定当前版本，不能复用旧评分。review 检查门控，release 重新检查文件指纹、技术状态、人工审查，非覆盖输出。程序不能证明填写者身份与真实观看事实；严禁 Agent 伪造签审。
 
 反馈事件记录选中/否决、原因、证据、适用范围及人工批准，追加到本地 .siran/preferences.jsonl。它是可检索案例库，不是自动训练模型，不强制将个例升格为通用规则。
