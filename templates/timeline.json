@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "title": "示例：替换占位素材",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "target_duration": 10,
+  "shots": [
+    {
+      "id": "S001",
+      "kind": "still",
+      "source": "assets/shot01.png",
+      "duration": 4,
+      "fit": "contain",
+      "purpose": "建立主题",
+      "provenance": "待填写"
+    },
+    {
+      "id": "S002",
+      "kind": "video",
+      "source": "assets/shot02.mp4",
+      "duration": 6,
+      "in": 0,
+      "fit": "contain",
+      "purpose": "推进叙事",
+      "provenance": "待填写"
+    }
+  ],
+  "audio": null
+}
