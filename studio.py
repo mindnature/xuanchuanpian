@@ -1,0 +1,298 @@
+"""SIRAN V2: design evidence, reference analysis, QA, human review and release."""
+import argparse
+import hashlib
+import json
+import math
+import re
+import shutil
+from fractions import Fraction
+from datetime import datetime, timezone
+from pathlib import Path
+
+import film
+
+WEIGHTS = {"thought":15,"originality":15,"aesthetics":15,"composition":10,
+           "material":10,"culture":10,"cinema":10,"emotion":5,"sound":5,"technical":5}
+VETOES = ("facts","physics","ai_artifacts","derivative_mechanism","rights","continuity")
+VISUAL = ("color_script","composition","materials","lighting","identity_continuity",
+          "camera","editing","sound","keyframe_evidence")
+DIMENSIONS = ("spirit","medium","principle","mechanism","culture","form")
+SHOT_FIELDS = ("purpose","composition","camera","start_end","transition",
+               "continuity","sound","source_rights","acceptance")
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+def require(value, label):
+    if not isinstance(value,str) or not value.strip() or value.strip().lower() in (
+        "pending","todo","tbd","n/a","待填写","待定","未审核","无"):
+        raise ValueError("Missing evidence: "+label)
+    return value.strip()
+
+def approved(data,label):
+    if data.get("approved") is not True:
+        raise ValueError(label+" requires explicit human approval")
+
+def init(root):
+    film.init(root)
+    for name in ("design.json","review.json","feedback.json"):
+        target=root/name
+        if not target.exists():
+            shutil.copyfile(film.ROOT/"templates"/name,target)
+
+def design(root):
+    spec=film.load(root)
+    film.validate(root,spec,False)
+    d=read(root/"design.json")
+    if d.get("schema_version")!=2 or d.get("profile") not in ("art","tourism","knowledge","brand"):
+        raise ValueError("Invalid design schema or profile")
+    c=d["concept"]
+    require(c.get("question"),"concept question")
+    for k in DIMENSIONS:
+        require(c["dimensions"].get(k),"dimension "+k)
+    candidates=c["alternatives"]
+    if len(candidates)<3:
+        raise ValueError("At least three distinct alternatives required")
+    ids=set()
+    mechanisms=set()
+    selected=[]
+    for x in candidates:
+        cid=require(x.get("id"),"alternative id")
+        mech=require(x.get("mechanism"),cid+" mechanism")
+        if cid in ids or mech.casefold() in mechanisms:
+            raise ValueError("Duplicate alternative ID or mechanism")
+        ids.add(cid)
+        mechanisms.add(mech.casefold())
+        for k in ("necessity_test","counterfactual","reason"):
+            require(x.get(k),cid+" "+k)
+        if x.get("decision")=="selected":
+            selected.append(cid)
+        elif x.get("decision")!="rejected":
+            raise ValueError("Every alternative needs selected/rejected decision")
+    if selected!=[c.get("selected")]:
+        raise ValueError("Exactly one consistent selected concept required")
+    require(c.get("originality_evidence"),"originality comparison")
+    for k in VISUAL:
+        require(d["visual"].get(k),"visual "+k)
+    require(d.get("facts_and_rights"),"facts and rights")
+    expected=[s["id"] for s in spec["shots"]]
+    if [s.get("id") for s in d["shots"]]!=expected:
+        raise ValueError("Design shot IDs/order must match timeline")
+    for s in d["shots"]:
+        for k in SHOT_FIELDS:
+            require(s.get(k),s["id"]+" "+k)
+    a=d["human_direction"]
+    approved(a,"Design")
+    require(a.get("by"),"design approver")
+    require(a.get("evidence"),"design approval evidence")
+    return {"status":"complete","shots":len(expected),
+            "note":"Evidence fields present; content and artistry not automatically verified."}
+
+def digest(path):
+    h=hashlib.sha256()
+    with path.open("rb") as fd:
+        for block in iter(lambda:fd.read(1024*1024),b""):
+            h.update(block)
+    return h.hexdigest()
+
+def bindings(root):
+    spec=film.load(root)
+    names={s["source"] for s in spec["shots"]}
+    if spec.get("audio"):
+        names.add(spec["audio"]["source"])
+    return {"preview":digest(root/"output"/"preview.mp4"),
+            "timeline":digest(root/"timeline.json"),
+            "design":digest(root/"design.json"),
+            "assets":{n:digest(film.asset(root,n)) for n in sorted(names)}}
+
+def reference(path,out):
+    out.mkdir(parents=True,exist_ok=True)
+    if (out/"reference.json").exists():
+        raise ValueError("Reference report already exists; use a new output directory")
+    info=film.analyze(path,.30)
+    dur=float(info["metadata"]["format"]["duration"])
+    if not math.isfinite(dur) or dur<=0:
+        raise ValueError("Reference duration unavailable")
+    boundaries=[0]+sorted(set(t for t in info["candidate_cut_seconds"] if 0<t<dur))+[dur]
+    mids=[(a+b)/2 for a,b in zip(boundaries,boundaries[1:])]
+    # Evenly sample up to twelve intervals across the whole film.
+    indices=sorted({round(i*(len(mids)-1)/max(1,min(12,len(mids))-1))
+                    for i in range(min(12,len(mids)))})
+    samples=[]
+    for i,idx in enumerate(indices):
+        t=mids[idx]
+        frame=out/f"frame_{i:02d}.png"
+        film.run(["ffmpeg","-v","error","-y","-ss",str(t),"-i",path,
+                  "-frames:v","1","-vf","scale=640:-2","-threads","1",frame])
+        # Small RGB sample, direct subprocess bytes (not text).
+        import subprocess
+        p=subprocess.run(["ffmpeg","-v","error","-i",str(frame),"-vf","scale=64:64",
+                          "-frames:v","1","-pix_fmt","rgb24","-threads","1","-f","rawvideo","-"],
+                         capture_output=True,check=True)
+        if len(p.stdout)!=64*64*3:
+            raise ValueError("Unexpected RGB sample size")
+        rgb=[round(sum(p.stdout[k::3])/4096,2) for k in range(3)]
+        samples.append({"time":round(t,3),"file":frame.name,"mean_rgb":rgb})
+    info["candidate_interval_seconds"]=[round(b-a,3) for a,b in zip(boundaries,boundaries[1:])]
+    info["representative_frames"]=samples
+    info["note"]="Candidate edits and mean RGB are descriptive only. Inspect frames and listen manually."
+    film.save(info,out/"reference.json")
+    return info
+
+def qa(root):
+    design(root)
+    spec=film.load(root)
+    film.validate(root,spec)
+    p=root/"output"/"preview.mp4"
+    before=bindings(root)
+    meta=film.probe(p)
+    v=next((x for x in meta["streams"] if x["codec_type"]=="video"),None)
+    if not v:
+        raise ValueError("No video stream")
+    a=next((x for x in meta["streams"] if x["codec_type"]=="audio"),None)
+    frames=round(spec["target_duration"]*spec["fps"])
+    actual_fps=float(Fraction(v["avg_frame_rate"]))
+    # Count decoded frames, not just header nb_frames.
+    counted=json.loads(film.run(["ffprobe","-v","error","-count_frames","-select_streams","v:0",
+                                 "-show_entries","stream=nb_read_frames","-of","json",p]).stdout)
+    actual_frames=int(counted["streams"][0]["nb_read_frames"])
+    checks={"dimensions":(v["width"],v["height"])==(spec["width"],spec["height"]),
+            "fps":abs(actual_fps-spec["fps"])<.001,
+            "frames":actual_frames==frames,
+            "audio_presence":bool(a)==bool(spec.get("audio")),
+            "duration":abs(float(v.get("duration",meta["format"]["duration"]))-spec["target_duration"])<=1/spec["fps"]}
+    # A complete decode with strict error handling. Warnings below remain candidates.
+    p1=film.run(["ffmpeg","-hide_banner","-xerror","-i",p,"-map","0:v:0","-an",
+                 "-vf","blackdetect=d=0.15:pix_th=0.1,freezedetect=n=-60dB:d=0.5","-f","null","-"])
+    checks["video_decode"]=True
+    risks=[line.strip() for line in p1.stderr.splitlines()
+           if re.search(r"black_start:|freeze_start:|freeze_end:|freeze_duration:",line)]
+    audio_metrics=[]
+    if a:
+        p2=film.run(["ffmpeg","-hide_banner","-xerror","-i",p,"-map","0:a:0","-vn",
+                     "-af","volumedetect","-f","null","-"])
+        checks["audio_decode"]=True
+        audio_metrics=[line.strip() for line in p2.stderr.splitlines()
+                       if "mean_volume:" in line or "max_volume:" in line]
+        for line in audio_metrics:
+            m=re.search(r"max_volume:\s*(-?[\d.]+)\s*dB",line)
+            if m and float(m.group(1))>=-0.1:
+                risks.append("Potential audio clipping: "+line)
+    after=bindings(root)
+    if before!=after:
+        raise ValueError("Project changed during QA; rerun")
+    report={"schema_version":2,"bindings":after,"checks":checks,
+            "actual_frames":actual_frames,"actual_fps":actual_fps,
+            "risks":risks,"audio_metrics":audio_metrics,
+            "status":"pass" if all(checks.values()) else "fail",
+            "note":"Candidates require human interpretation; visual artistry and facts are not measured."}
+    film.save(report,root/"output"/"qa.json")
+    return report
+
+def review(root):
+    design(root)
+    film.validate(root,film.load(root))
+    qa_path=root/"output"/"qa.json"
+    q=read(qa_path)
+    r=read(root/"review.json")
+    current=bindings(root)
+    expected_checks={"dimensions","fps","frames","audio_presence","duration","video_decode"}
+    if film.load(root).get("audio"):
+        expected_checks.add("audio_decode")
+    checks=q.get("checks",{})
+    if q.get("schema_version")!=2 or q.get("status")!="pass" or set(checks)!=expected_checks or not all(v is True for v in checks.values()):
+        raise ValueError("Technical QA missing or failed")
+    if q.get("bindings")!=current or r.get("bindings")!=current:
+        raise ValueError("Stale bindings: rerun QA and human review on current version")
+    if r.get("schema_version")!=2:
+        raise ValueError("Unsupported review schema")
+    approved(r,"Final review")
+    require(r.get("reviewer"),"human reviewer")
+    if r.get("viewed_full") is not True or r.get("sound_reviewed") is not True:
+        raise ValueError("Full viewing and sound/silence review required")
+    require(r.get("rights_and_facts_evidence"),"rights and factual review")
+    if q.get("risks"):
+        require(r.get("risk_disposition"),"QA risk disposition")
+    score=0
+    for k,w in WEIGHTS.items():
+        item=r["scores"][k]
+        v=film.number(item.get("score"),k)
+        if not 6<=v<=10:
+            raise ValueError("Dimension below floor or above 10: "+k)
+        require(item.get("evidence"),k+" scoring evidence")
+        score+=v*w/10
+    for k in VETOES:
+        item=r["vetoes"][k]
+        if item.get("status")!="pass":
+            raise ValueError("Veto unresolved: "+k)
+        require(item.get("evidence"),k+" veto evidence")
+    if score<85:
+        raise ValueError(f"Weighted score below 85: {score:.2f}")
+    return {"status":"human_review_gate_pass","score":round(score,2),
+            "bindings":current,"review_sha256":digest(root/"review.json"),
+            "qa_sha256":digest(qa_path),
+            "note":"Checks recorded human approval, not authenticity or objective artistic merit."}
+
+def release(root):
+    result=review(root)
+    out=root/"output"
+    final=out/"final.mp4"
+    receipt=out/"release.json"
+    if final.exists() or receipt.exists():
+        raise ValueError("Existing release; archive final and receipt first")
+    # Recheck file hashes after copying, then create exclusive output.
+    try:
+        with final.open("xb") as dst:
+            with (out/"preview.mp4").open("rb") as src:
+                shutil.copyfileobj(src,dst)
+    except FileExistsError:
+        raise
+    if digest(final)!=result["bindings"]["preview"] or review(root)!=result:
+        final.unlink()
+        raise ValueError("Project changed during release")
+    result["final_sha256"]=digest(final)
+    result["released_at"]=datetime.now(timezone.utc).isoformat()
+    film.save(result,receipt)
+    return result
+
+def feedback(root,store=None):
+    data=read(root/"feedback.json")
+    approved(data,"Feedback")
+    for k in ("reviewer","case_id","reason","evidence","scope","candidate_rule","counterexample"):
+        require(data.get(k),k)
+    if data.get("decision") not in ("accept","reject","revise"):
+        raise ValueError("Feedback decision must be accept/reject/revise")
+    path=store or film.ROOT/".siran"/"preferences.jsonl"
+    path.parent.mkdir(parents=True,exist_ok=True)
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if json.loads(line)["case_id"]==data["case_id"]:
+                raise ValueError("Duplicate feedback case ID")
+    data["recorded_at"]=datetime.now(timezone.utc).isoformat()
+    with path.open("a",encoding="utf-8") as fd:
+        fd.write(json.dumps(data,ensure_ascii=False)+"\n")
+    return {"status":"recorded","case_id":data["case_id"],"store":str(path)}
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    sub=p.add_subparsers(dest="cmd",required=True)
+    for cmd in ("init","design","qa","review","release","feedback"):
+        s=sub.add_parser(cmd)
+        s.add_argument("project",type=Path)
+    r=sub.add_parser("reference")
+    r.add_argument("video",type=Path)
+    r.add_argument("--out",required=True,type=Path)
+    a=p.parse_args()
+    try:
+        if a.cmd=="init":
+            init(a.project)
+            print("Project initialized; fill evidence before approval.")
+        elif a.cmd=="reference":
+            info=reference(a.video,a.out)
+            print(f"Reference frames: {len(info['representative_frames'])}")
+        else:
+            film.save(globals()[a.cmd](a.project))
+    except (ValueError,KeyError,TypeError,AttributeError,OSError,ArithmeticError) as e:
+        p.exit(1,f"Error: {e}\n")
+
+if __name__=="__main__":
+    main()

@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "profile": "art",
+  "concept": {
+    "question": "",
+    "dimensions": {
+      "spirit": "",
+      "medium": "",
+      "principle": "",
+      "mechanism": "",
+      "culture": "",
+      "form": ""
+    },
+    "alternatives": [
+      {
+        "id": "A",
+        "mechanism": "",
+        "necessity_test": "",
+        "counterfactual": "",
+        "decision": "pending",
+        "reason": ""
+      },
+      {
+        "id": "B",
+        "mechanism": "",
+        "necessity_test": "",
+        "counterfactual": "",
+        "decision": "pending",
+        "reason": ""
+      },
+      {
+        "id": "C",
+        "mechanism": "",
+        "necessity_test": "",
+        "counterfactual": "",
+        "decision": "pending",
+        "reason": ""
+      }
+    ],
+    "selected": "",
+    "originality_evidence": ""
+  },
+  "visual": {
+    "color_script": "",
+    "composition": "",
+    "materials": "",
+    "lighting": "",
+    "identity_continuity": "",
+    "camera": "",
+    "editing": "",
+    "sound": "",
+    "keyframe_evidence": ""
+  },
+  "facts_and_rights": "",
+  "shots": [],
+  "human_direction": {
+    "approved": false,
+    "by": "",
+    "evidence": ""
+  }
+}

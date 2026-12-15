@@ -5,6 +5,7 @@ __pycache__/
 .env.*
 !.env.example
 projects/
+.siran/
 *.mp4
 *.mov
 *.wav

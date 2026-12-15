@@ -1,28 +1,29 @@
 ---
 name: siran-film
-description: Codex 驱动的宣传片、文旅、科普、艺术或品牌视频制作；用于创意策划、参考片分析、分镜、素材生成任务、自动粗剪、技术验收及人工反馈迭代。
+description: 具有原创艺术机制、专业电影美术、视觉叙事、混合渲染及独立验收的 Codex 视频制作工作流；用于文旅、原创艺术、非遗手作、历史科普、品牌影片。
 ---
 
-# SIRAN Film Studio
+# 思然艺术影视创作 V2.0
 
-先阅读仓库根目录 AGENTS.md 和 docs/WORKFLOW.md，选择 docs/PROFILES.md 中最匹配的制作模式。收到一个新视频需求时，建立 projects/<slug>，将模板任务书填实。只在用户明确提供足够信息或同意默认值时跳过确认。
+读 AGENTS.md 和 docs/ART_CHARTER.md、VISUAL_BIBLE.md、REVIEW_PROTOCOL.md、PROFILES.md。先区分创意训练和受托创作。用 studio.py init 初始化；不得把缺失素材当作已生成。
 
-## 工作流
-- **策划**：一句话命题、受众、情绪曲线、核心视觉机制、叙事结构与创意备选。提供明确的否决理由。
-- **研究**：若有参考视频，先用 film.py analyze 识别候选剪点，再分析代表帧；若无参考，建立原创视觉规则。文化、历史及科学事实以可核验来源记录。
-- **预演**：逐镜写素材来源、动作、镜头、时长、声画关系、衔接约束、失败条件。按总时长分配；先构造低成本 animatic，明确占位。
-- **生产**：把每镜任务分为 still / video / procedural / 3d / live-action，后二者可先输出为视频供 CLI 导入。人工导入是默认途径。收费生成需预算批准。
-- **粗剪**：使用 film.py validate 和 render，保留旧版本；使用 film.py inspect 做技术检查。生成工具只能提出风险线索，不代替人工正常播放审查。
-- **反馈**：逐条记录问题、证据、根因、修复范围和复验结果。以最少重生成换取最大质量提升。
-- **交付**：人类审片与听审批准后输出最终 MP4，附溯源与授权、预算实支、时间轴和技术报告。
+## 分阶段执行
+1. 思想研究：找到主题的内在矛盾、事实依据和可能的新认知。六维模型中各元素须有因果或表达联系。提出三种不同机制，做删除/替换/反事实测试，排除机械堆砌。以创作者选择为准。
+2. 视觉总监：写 design.json（模板随 init 创建），确定视觉命题、色彩进程、留白、层次、材质、光源、摄影、声音、身份/结构连续性。制作关键帧候选，比较而非一稿直出。不能查看图像就标记待人工验收。
+3. 导演：分镜从叙事目的出发，首尾帧/动作/转场/声画关系逐镜对应 timeline。先预演，用户批准再生成。
+4. 生产：以实际可用工具选 GPT Image、Flow、Seedance、代码、Blender、实拍或人工导入。生成前预算门控；逐镜记录模型、提示词、种子（若可用）、权利、参数及实际费用。结构错误先修关键帧而非反复抽视频。
+5. 独立审查：运行 studio.py qa 和 review；审查者不得只复述创作理由。要求证据时间码、失败原因、修复动作。不能自动证明艺术原创性或文化事实。最终人工批准后 release。
+6. 学习：使用 feedback 写入明确批准的接受/拒绝案例及适用范围；下次先读项目 feedback 和本地 .siran/preferences.jsonl，不将未经验证推断视为用户偏好。对立反馈并存，交创作者判断。
 
 ## 命令
 ```bash
-python film.py doctor
-python film.py init projects/example
-python film.py analyze reference.mp4 --out projects/example/reference.json
-python film.py validate projects/example
+python studio.py init projects/example
+python studio.py reference reference.mp4 --out projects/example/reference
+python studio.py design projects/example
 python film.py render projects/example
-python film.py inspect projects/example/output/preview.mp4 --out projects/example/output/technical.json
+python studio.py qa projects/example
+python studio.py review projects/example
+python studio.py feedback projects/example
+python studio.py release projects/example
 ```
-不要宣称当前 CLI 已支持 AI 生成、自动运镜、音频混音、字幕、光流或艺术审核；它们由 Codex 按任务另行实现或人工操作并复验。项目规则优先于本技能的通用建议。
+无生成器时输出任务单与真实预演，不能声称完整电影已完成。基准创作见 benchmarks/README.md。

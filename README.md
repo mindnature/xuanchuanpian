@@ -1,65 +1,54 @@
-# SIRAN Film Studio｜思然 Codex 视频制作工程
+# SIRAN Film Studio V2.0｜思然艺术影视创作操作系统
 
-一个以 Codex 为导演助理、制作调度器和工程执行者的可复用视频制作项目。面向城市文旅、品牌宣传、历史科普、艺术短片及非遗工艺纪录。不是某一部宣传片的复刻，也不绑定某个生成模型。
+以 Codex 为创作研究助理、艺术总监助理、导演助理和技术执行者。面向文旅宣传、原创艺术、历史志怪科普、品牌影片。目标不是批量生产 AI 模板视频，而是将独立思想、原创机制、专业视觉设计与可复现工程结合。
 
-**V0.1：Codex 工作流 + 本地剪辑 MVP**。无需付费 API 即可使用本地素材进行分镜校验、参考视频剪点分析、粗剪和技术验收。图像、视频、音乐生成暂采用人工导入；Codex 可根据实际可用工具生成提示词并接入经过授权的适配器。
+**V2.0 是艺术工作流与本地质量门控版本，不是经过实片验证的成熟自动导演。** 思想、艺术、设计和声音策划由 Codex 依协议执行；实际审美由创作者裁决。工具只验证可计算指标、证据完整性和版本一致性。
 
-## 快速开始
+## 开始使用
 
-安装 Python 3.10+、FFmpeg（包含 ffprobe 和 libx264），将 FFmpeg 加入 PATH。Windows、macOS、Linux 均采用同一套命令；具体环境以 doctor 检查为准。
+Python 3.10+、FFmpeg/ffprobe（含 libx264），无需收费 API。Windows、macOS、Linux 命令相同，兼容性以实际测试为准。
 
 ```bash
 git clone https://github.com/mindnature/xuanchuanpian.git
 cd xuanchuanpian
 python film.py doctor
-python film.py init projects/my-film
+python -m unittest discover -s tests
+python studio.py init projects/my-film
 ```
 
-将仓库作为工作区在 Codex 中打开，输入：
+在 Codex 打开仓库，直接输入：
 
-> 按 AGENTS.md 和 .agents/skills/siran-film/SKILL.md 制作一支 60 秒文旅宣传片。先建立项目 brief，分析参考片，提出有辨识度的视觉机制和分镜；未经我确认不得调用收费 API。优先使用静帧、实拍素材和代码动画，只在需要时生成视频。交付实际可播放的 MP4、分镜和质量报告。
+> 使用 siran-film 技能制作一部原创影片。先研究主题，提出三种本质不同的创意机制并淘汰拼贴方案。根据艺术宪章建立视觉圣经、色彩与声音脚本、分镜及连续性约束。先低成本试镜，等我选定方向后制作。禁止未经批准调用收费 API；不要代替我批准作品。
 
-将素材放在项目 assets 目录，在 timeline.json 中指定每段时长、来源和裁切方式，然后执行：
+### 本地操作
 
 ```bash
-python film.py analyze path/to/reference.mp4 --out projects/my-film/reference.json
+python studio.py reference reference.mp4 --out projects/my-film/reference
+python studio.py design projects/my-film
 python film.py validate projects/my-film
 python film.py render projects/my-film
-python film.py inspect projects/my-film/output/preview.mp4 --out projects/my-film/output/technical.json
-python -m unittest discover -s tests
+python studio.py qa projects/my-film
+python studio.py review projects/my-film
+python studio.py feedback projects/my-film
+python studio.py release projects/my-film
 ```
 
-也可运行 `python film.py demo projects/demo`，生成纯程序色块测试片（不是艺术成片），验证本地渲染链路。
+init 创建 V1 剪辑模板和 V2 设计、审查、反馈模板，不覆盖现有文件。design 检查设计证据和时间轴字段，不判断艺术高低。reference 输出候选剪点、代表帧和色彩统计。qa 检查实际预览视频的尺寸、帧率、帧数、解码、黑画面与冻结候选、音轨及音量；黑画面或静止未必错误，必须结合意图人工审查。review 依据独立人工评分和否决项输出门控结果。feedback 追加经人工批准的偏好事件（本地，非模型训练）。release 校验当前预览、设计、时间轴和审查证据哈希并输出 final.mp4，不覆盖现有定稿。
 
-## 制作原则
+原 film.py 命令保留，仍支持图片、视频硬切和单独背景音轨；高级合成、字幕、三维、生成模型及多轨声音由 Codex 按任务另行执行或导入。程序没有内置图像/视频生成 API，不自动创造艺术精品。
 
-- 先确定受众、表达和视觉机制，再定镜头；不把模板当审美。
-- 参考片的规律必须用证据支持，不照搬某部作品的固定构图。
-- 每镜选择静帧、视频、代码动画、三维或实拍等最适合的素材来源。
-- 先低成本粗剪、人工审片，再花钱生成高成本镜头。
-- 事实、版权、肖像、文化准确性与物理工艺逻辑独立验收。
-- 所有版本保留素材来源、生成参数、审核记录和成本。未经明确批准不调用付费 API。
-- 人负责创意选择、审片、听审及定稿；Codex 负责可验证的执行。
+## 项目入口
 
-## 文件导航
+- [AGENTS.md](AGENTS.md)：最高执行协议、审批关口。
+- [siran-film Skill](.agents/skills/siran-film/SKILL.md)：从思想到实片。
+- [艺术宪章](docs/ART_CHARTER.md)：反模板、艺术机制、东方艺术标准。
+- [视觉与电影设计](docs/VISUAL_BIBLE.md)：全片美术、摄影、声音、连续性。
+- [独立审查协议](docs/REVIEW_PROTOCOL.md)：十维评分、硬否决、证据及版本绑定。
+- [工作流](docs/WORKFLOW.md)、[制作模式](docs/PROFILES.md)。
+- [三项基准](benchmarks/README.md)：文旅、艺术、知识影片的实片测试任务。
+- [来源与授权](docs/PROVENANCE.md)：参考 zahT3/China，保留署名，未搬运原片及源素材。
+- [版本说明](CHANGELOG.md)。
 
-| 文件 | 用途 |
-|---|---|
-| AGENTS.md | Codex 项目执行规则 |
-| .agents/skills/siran-film/SKILL.md | 可重复调用的影视制作技能 |
-| docs/WORKFLOW.md | 从立项到交付的完整流程 |
-| docs/PROFILES.md | 文旅、知识、艺术、品牌制作策略 |
-| docs/PROVENANCE.md | 参考来源与授权边界 |
-| templates/brief.md | 项目创意任务书 |
-| templates/timeline.json | 结构化分镜与剪辑协议 |
-| templates/review.md | 审核和版本记录 |
-| film.py | 本地命令行工具 |
-| tests/ | 基础验证测试 |
+## 边界
 
-## 当前能力边界
-
-V0.1 支持静帧（静止保持）和视频硬切、统一画幅帧率、可选独立背景音轨、参考视频场景变化候选点、技术元数据检查。不自动保证艺术质量，不做语义理解、光流修复、自动音乐编曲、人物一致性识别或付费模型调用；这些为后续扩展能力。无音轨输入时输出无声视频。预览不是自动定稿。
-
-## 致谢
-
-工作流受到 [zahT3/China](https://github.com/zahT3/china) 的混合媒材生产与人工反馈方法启发。本工程独立编写，不分发原片及原生成素材，不宣称原创其视觉机制。原项目的许可及复用要求见 docs/PROVENANCE.md；本仓库新增内容的开放授权由维护者另行确定。
+当前没有经过创作者验收的三类基准成片；发布 V2.0 不代表达到 90 分艺术水准。必须在真实作品中验证创意筛选、视觉一致性、声音、技术与文化准确性。无真实证据、未审、被否决、未解决技术问题，不得宣称定稿。评分不是艺术价值的客观测量，也不能代替人工观看。

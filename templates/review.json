@@ -1,0 +1,78 @@
+{
+  "schema_version": 2,
+  "bindings": {},
+  "reviewer": "",
+  "approved": false,
+  "viewed_full": false,
+  "sound_reviewed": false,
+  "rights_and_facts_evidence": "",
+  "risk_disposition": "",
+  "scores": {
+    "thought": {
+      "score": null,
+      "evidence": ""
+    },
+    "originality": {
+      "score": null,
+      "evidence": ""
+    },
+    "aesthetics": {
+      "score": null,
+      "evidence": ""
+    },
+    "composition": {
+      "score": null,
+      "evidence": ""
+    },
+    "material": {
+      "score": null,
+      "evidence": ""
+    },
+    "culture": {
+      "score": null,
+      "evidence": ""
+    },
+    "cinema": {
+      "score": null,
+      "evidence": ""
+    },
+    "emotion": {
+      "score": null,
+      "evidence": ""
+    },
+    "sound": {
+      "score": null,
+      "evidence": ""
+    },
+    "technical": {
+      "score": null,
+      "evidence": ""
+    }
+  },
+  "vetoes": {
+    "facts": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "physics": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "ai_artifacts": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "derivative_mechanism": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "rights": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "continuity": {
+      "status": "pending",
+      "evidence": ""
+    }
+  }
+}
