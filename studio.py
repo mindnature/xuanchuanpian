@@ -12,6 +12,7 @@ from pathlib import Path
 
 import film
 import finish
+import promo
 
 WEIGHTS = {"thought":15,"originality":15,"aesthetics":15,"composition":10,
            "material":10,"culture":10,"cinema":10,"emotion":5,"sound":5,"technical":5}
@@ -36,6 +37,7 @@ def approved(data,label):
 
 def init(root):
     film.init(root)
+    promo.init(root)
     for name in ("design.json","review.json","feedback.json"):
         target=root/name
         if not target.exists():
@@ -89,6 +91,8 @@ def design(root):
     approved(a,"Design")
     require(a.get("by"),"design approver")
     require(a.get("evidence"),"design approval evidence")
+    if d["profile"]=="tourism":
+        promo.validate(root,spec,False)
     return {"status":"complete","shots":len(expected),
             "note":"Evidence fields present; content and artistry not automatically verified."}
 
@@ -102,9 +106,15 @@ def digest(path):
 def inputs(root):
     spec=film.load(root)
     names=finish.asset_names(spec)
+    d=read(root/"design.json")
+    extra={}
+    if d["profile"]=="tourism":
+        promo.validate(root,spec,True)
+        names.update(promo.asset_names(root))
+        extra["promo"]=digest(root/"promo.json")
     return {"timeline":digest(root/"timeline.json"),
             "design":digest(root/"design.json"),
-            "assets":{n:digest(film.asset(root,n)) for n in sorted(names)}}
+            "assets":{n:digest(film.asset(root,n)) for n in sorted(names)},**extra}
 
 def bindings(root):
     return dict(inputs(root),preview=digest(root/"output"/"preview.mp4"))
@@ -260,6 +270,12 @@ def review(root):
             if item.get("status")!="pass":
                 raise ValueError("Finishing review unresolved: "+k)
             require(item.get("evidence"),"finishing evidence "+k)
+    if read(root/"design.json")["profile"]=="tourism":
+        for k in ("destination_coverage","hero_quality","visual_match","reference_standard","visitor_desire"):
+            item=r.get("promo_review",{}).get(k,{})
+            if item.get("status")!="pass":
+                raise ValueError("Premium tourism review unresolved: "+k)
+            require(item.get("evidence"),"tourism evidence "+k)
     if score<85:
         raise ValueError(f"Weighted score below 85: {score:.2f}")
     return {"status":"human_review_gate_pass","score":round(score,2),

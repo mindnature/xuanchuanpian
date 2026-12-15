@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "scope": "full_destination",
+  "destination": "",
+  "audience_promise": "",
+  "visual_mechanism": "",
+  "reference_breakdown": "",
+  "visual_bible_evidence": "",
+  "proof": {
+    "file": "assets/opening_proof.mp4",
+    "duration": 10,
+    "approved": false,
+    "by": "",
+    "evidence": ""
+  },
+  "selection": {
+    "approved": false,
+    "by": "",
+    "evidence": ""
+  },
+  "shots": [],
+  "cuts": []
+}

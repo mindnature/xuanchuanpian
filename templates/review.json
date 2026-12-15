@@ -97,5 +97,27 @@
       "status": "pending",
       "evidence": ""
     }
+  },
+  "promo_review": {
+    "destination_coverage": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "hero_quality": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "visual_match": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "reference_standard": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "visitor_desire": {
+      "status": "pending",
+      "evidence": ""
+    }
   }
 }
